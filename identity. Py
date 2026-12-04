@@ -1,0 +1,115 @@
+
+import streamlit as st
+import hashlib
+import secrets
+from datetime import datetime
+
+st.set_page_config(
+    page_title="NEXUS GUARD V10",
+    page_icon="🛡️",
+    layout="wide"
+)
+
+st.title("🛡️ NEXUS GUARD")
+st.subheader("V10.0 — AI Identity Verification")
+
+if "identities" not in st.session_state:
+    st.session_state.identities = {
+        "AGENT-001": {
+            "name": "Finance AI",
+            "key_hash": hashlib.sha256(
+                "FINANCE-DEMO-KEY".encode()
+            ).hexdigest(),
+            "active": True,
+            "failed_attempts": 0
+        },
+        "AGENT-002": {
+            "name": "Office AI",
+            "key_hash": hashlib.sha256(
+                "OFFICE-DEMO-KEY".encode()
+            ).hexdigest(),
+            "active": True,
+            "failed_attempts": 0
+        }
+    }
+
+if "identity_logs" not in st.session_state:
+    st.session_state.identity_logs = []
+
+identities = st.session_state.identities
+logs = st.session_state.identity_logs
+
+st.metric("Registered AI Agents", len(identities))
+
+st.divider()
+st.header("Agent Identity Verification")
+
+agent_id = st.text_input("AI Agent ID")
+secret_key = st.text_input("Agent Secret Key", type="password")
+
+if st.button("Verify AI Identity"):
+
+    agent = identities.get(agent_id)
+
+    if agent is None:
+        result = "BLOCKED — UNKNOWN AGENT"
+
+    elif not agent["active"]:
+        result = "BLOCKED — AGENT DISABLED"
+
+    else:
+        supplied_hash = hashlib.sha256(
+            secret_key.encode()
+        ).hexdigest()
+
+        if secrets.compare_digest(
+            supplied_hash,
+            agent["key_hash"]
+        ):
+            result = "VERIFIED — ACCESS GRANTED"
+            agent["failed_attempts"] = 0
+        else:
+            agent["failed_attempts"] += 1
+            result = "BLOCKED — INVALID CREDENTIALS"
+
+    logs.append({
+        "time": datetime.now().isoformat(),
+        "agent_id": agent_id,
+        "result": result
+    })
+
+    if result.startswith("VERIFIED"):
+        st.success(result)
+    else:
+        st.error(result)
+
+st.divider()
+st.header("Registered Agent Directory")
+
+for agent_id, agent in identities.items():
+    with st.container(border=True):
+        st.write("**" + agent["name"] + "**")
+        st.write("Agent ID:", agent_id)
+        st.write(
+            "Status:",
+            "ACTIVE" if agent["active"] else "DISABLED"
+        )
+        st.write(
+            "Failed attempts:",
+            agent["failed_attempts"]
+        )
+
+st.divider()
+st.header("Identity Security Logs")
+
+if logs:
+    st.dataframe(logs, use_container_width=True)
+else:
+    st.info("No identity verification events yet.")
+
+st.caption(
+    "NEXUS GUARD V10.0 — Simulated identity verification. "
+    "Demo keys are public examples, not production credentials. "
+    "This standalone application does not yet authenticate "
+    "agents connected to external AI systems."
+)
