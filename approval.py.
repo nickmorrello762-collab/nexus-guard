@@ -1,0 +1,146 @@
+
+import streamlit as st
+from datetime import datetime
+
+st.set_page_config(
+    page_title="NEXUS GUARD V9",
+    page_icon="🛡️",
+    layout="wide"
+)
+
+st.title("🛡️ NEXUS GUARD")
+st.subheader("V9.0 — Human Approval Center")
+
+if "requests" not in st.session_state:
+    st.session_state.requests = [
+        {
+            "id": "REQ-001",
+            "agent": "Finance AI",
+            "action": "Transfer money",
+            "risk": 95,
+            "status": "PENDING"
+        },
+        {
+            "id": "REQ-002",
+            "agent": "Office AI",
+            "action": "Delete records",
+            "risk": 90,
+            "status": "PENDING"
+        },
+        {
+            "id": "REQ-003",
+            "agent": "Research AI",
+            "action": "Read document",
+            "risk": 5,
+            "status": "PENDING"
+        }
+    ]
+
+if "decisions" not in st.session_state:
+    st.session_state.decisions = []
+
+st.header("Approval Dashboard")
+
+pending = [
+    r for r in st.session_state.requests
+    if r["status"] == "PENDING"
+]
+
+approved = sum(
+    r["status"] == "APPROVED"
+    for r in st.session_state.requests
+)
+
+rejected = sum(
+    r["status"] == "REJECTED"
+    for r in st.session_state.requests
+)
+
+c1, c2, c3 = st.columns(3)
+c1.metric("Pending Requests", len(pending))
+c2.metric("Approved", approved)
+c3.metric("Rejected", rejected)
+
+st.divider()
+st.header("Review AI Requests")
+
+for request in st.session_state.requests:
+
+    if request["status"] != "PENDING":
+        continue
+
+    with st.container(border=True):
+
+        st.subheader(request["id"])
+        st.write("AI Agent:", request["agent"])
+        st.write("Requested action:", request["action"])
+        st.metric("Risk Score", request["risk"])
+
+        reviewer = st.text_input(
+            "Reviewer name",
+            key="reviewer_" + request["id"]
+        )
+
+        reason = st.text_input(
+            "Reason for decision",
+            key="reason_" + request["id"]
+        )
+
+        col1, col2 = st.columns(2)
+
+        with col1:
+            if st.button(
+                "Approve",
+                key="approve_" + request["id"]
+            ):
+                if not reviewer.strip() or not reason.strip():
+                    st.error("Enter reviewer name and reason.")
+                else:
+                    request["status"] = "APPROVED"
+
+                    st.session_state.decisions.append({
+                        "request": request["id"],
+                        "reviewer": reviewer,
+                        "decision": "APPROVED",
+                        "reason": reason,
+                        "time": datetime.now().isoformat()
+                    })
+
+                    st.rerun()
+
+        with col2:
+            if st.button(
+                "Reject",
+                key="reject_" + request["id"]
+            ):
+                if not reviewer.strip() or not reason.strip():
+                    st.error("Enter reviewer name and reason.")
+                else:
+                    request["status"] = "REJECTED"
+
+                    st.session_state.decisions.append({
+                        "request": request["id"],
+                        "reviewer": reviewer,
+                        "decision": "REJECTED",
+                        "reason": reason,
+                        "time": datetime.now().isoformat()
+                    })
+
+                    st.rerun()
+
+st.divider()
+st.header("Human Decision Audit Trail")
+
+if st.session_state.decisions:
+    st.dataframe(
+        st.session_state.decisions,
+        use_container_width=True
+    )
+else:
+    st.info("No human decisions recorded yet.")
+
+st.caption(
+    "NEXUS GUARD V9.0 | Demonstration prototype. "
+    "Reviewer names are not authenticated identities. "
+    "Decisions are stored in temporary session memory."
+)
