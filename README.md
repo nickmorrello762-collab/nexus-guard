@@ -34,4 +34,4 @@ A simulated environment demonstrating AI action monitoring, permission checks, r
 ## Project Status
 Early-stage research and prototype development.
 
-**NEXUS GUARD — Making AI Actions Accountable.**
+**NEXUS GUARD — Making AI Actions Accountable
