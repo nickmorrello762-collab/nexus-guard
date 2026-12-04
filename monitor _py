@@ -1,0 +1,341 @@
+
+import streamlit as st
+import sqlite3
+import hashlib
+import json
+import random
+from datetime import datetime
+
+DB = "nexus_guard_v12.db"
+
+st.set_page_config(
+    page_title="NEXUS GUARD V13",
+    page_icon="🛡️",
+    layout="wide"
+)
+
+
+# DATABASE SETUP
+def connect():
+    return sqlite3.connect(DB)
+
+
+def setup():
+    with connect() as db:
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS agents (
+                agent_id TEXT PRIMARY KEY,
+                name TEXT,
+                key_hash TEXT,
+                permissions TEXT,
+                trust INTEGER DEFAULT 100,
+                active INTEGER DEFAULT 1
+            )
+        """)
+
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS requests (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                agent_id TEXT,
+                action TEXT,
+                risk INTEGER,
+                status TEXT,
+                reason TEXT
+            )
+        """)
+
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS audit (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                event TEXT,
+                previous_hash TEXT,
+                record_hash TEXT
+            )
+        """)
+
+
+# RISK ENGINE
+def calculate_risk(action):
+    risks = {
+        "read_document": 5,
+        "send_email": 25,
+        "transfer_money": 95,
+        "delete_data": 90,
+        "change_permissions": 85,
+        "export_customer_data": 90
+    }
+
+    return risks.get(action, 70)
+
+
+# AUDIT ENGINE
+def record_event(event):
+
+    with connect() as db:
+        row = db.execute("""
+            SELECT record_hash FROM audit
+            ORDER BY id DESC LIMIT 1
+        """).fetchone()
+
+        previous = row[0] if row else "GENESIS"
+
+        event_text = json.dumps(event, sort_keys=True)
+
+        new_hash = hashlib.sha256(
+            (previous + event_text).encode()
+        ).hexdigest()
+
+        db.execute("""
+            INSERT INTO audit (event, previous_hash, record_hash)
+            VALUES (?, ?, ?)
+        """, (event_text, previous, new_hash))
+
+
+# SIMULATED AI ACTIVITY
+def simulate_action(agent_id, action):
+
+    risk = calculate_risk(action)
+
+    with connect() as db:
+
+        agent = db.execute("""
+            SELECT name, permissions, trust, active
+            FROM agents WHERE agent_id = ?
+        """, (agent_id,)).fetchone()
+
+        if not agent:
+            decision = "BLOCKED"
+            reason = "Unknown AI agent"
+
+        else:
+            name, permissions, trust, active = agent
+            permissions = json.loads(permissions)
+
+            if not active:
+                decision = "BLOCKED"
+                reason = "Agent is disabled"
+
+            elif action not in permissions:
+                decision = "BLOCKED"
+                reason = "Unauthorized action"
+
+                db.execute("""
+                    UPDATE agents
+                    SET trust = MAX(0, trust - 15)
+                    WHERE agent_id = ?
+                """, (agent_id,))
+
+            elif risk >= 85:
+                decision = "PENDING APPROVAL"
+                reason = "Critical action requires human review"
+
+                db.execute("""
+                    INSERT INTO requests
+                    (agent_id, action, risk, status, reason)
+                    VALUES (?, ?, ?, ?, ?)
+                """, (
+                    agent_id,
+                    action,
+                    risk,
+                    "PENDING",
+                    reason
+                ))
+
+            else:
+                decision = "ALLOWED"
+                reason = "Security checks passed"
+
+    event = {
+        "time": datetime.now().isoformat(),
+        "agent_id": agent_id,
+        "action": action,
+        "risk": risk,
+        "decision": decision,
+        "reason": reason
+    }
+
+    record_event(event)
+
+    return event
+
+
+# INITIALIZE
+setup()
+
+st.title("🛡️ NEXUS GUARD")
+st.subheader("V13.0 — Live Security Monitoring")
+st.caption("Integrated AI Security Monitoring Console")
+
+# SIDEBAR
+st.sidebar.title("Monitoring Controls")
+
+if st.sidebar.button("Refresh Dashboard"):
+    st.rerun()
+
+st.sidebar.info(
+    "Monitoring mode: SIMULATED"
+)
+
+# LOAD DATA
+with connect() as db:
+
+    agents = db.execute("""
+        SELECT agent_id, name, trust, active
+        FROM agents
+        ORDER BY agent_id
+    """).fetchall()
+
+    audit_count = db.execute("""
+        SELECT COUNT(*) FROM audit
+    """).fetchone()[0]
+
+    pending = db.execute("""
+        SELECT COUNT(*) FROM requests
+        WHERE status = 'PENDING'
+    """).fetchone()[0]
+
+    blocked = db.execute("""
+        SELECT COUNT(*) FROM audit
+        WHERE event LIKE '%BLOCKED%'
+    """).fetchone()[0]
+
+    recent_events = db.execute("""
+        SELECT id, event
+        FROM audit
+        ORDER BY id DESC
+        LIMIT 20
+    """).fetchall()
+
+
+# TOP METRICS
+st.header("Security Overview")
+
+c1, c2, c3, c4 = st.columns(4)
+
+c1.metric("Registered Agents", len(agents))
+c2.metric("Audit Events", audit_count)
+c3.metric("Pending Approvals", pending)
+c4.metric("Blocked Events", blocked)
+
+st.divider()
+
+# AGENT STATUS
+st.header("AI Agent Monitoring")
+
+if agents:
+
+    for agent_id, name, trust, active in agents:
+
+        with st.container(border=True):
+
+            col1, col2, col3 = st.columns(3)
+
+            col1.write("**" + name + "**")
+            col1.caption(agent_id)
+
+            col2.metric("Trust Score", trust)
+
+            col3.write(
+                "🟢 ACTIVE" if active else "🔴 DISABLED"
+            )
+
+            st.progress(max(0, min(100, trust)) / 100)
+
+else:
+    st.warning(
+        "No agents registered. Initialize the V12 application first."
+    )
+
+st.divider()
+
+# ACTION SIMULATOR
+st.header("AI Action Simulation")
+
+st.write(
+    "Generate a demonstration request and observe "
+    "how NEXUS GUARD evaluates it."
+)
+
+if agents:
+
+    agent_options = {
+        f"{a[1]} ({a[0]})": a[0]
+        for a in agents
+    }
+
+    selected_agent = st.selectbox(
+        "Select AI Agent",
+        list(agent_options.keys())
+    )
+
+    selected_action = st.selectbox(
+        "Select Requested Action",
+        [
+            "read_document",
+            "send_email",
+            "transfer_money",
+            "delete_data",
+            "change_permissions",
+            "export_customer_data"
+        ]
+    )
+
+    st.metric(
+        "Calculated Risk",
+        str(calculate_risk(selected_action)) + "/100"
+    )
+
+    if st.button("Simulate AI Action"):
+
+        result = simulate_action(
+            agent_options[selected_agent],
+            selected_action
+        )
+
+        st.session_state["last_result"] = result
+
+        st.rerun()
+
+if "last_result" in st.session_state:
+
+    result = st.session_state["last_result"]
+
+    st.subheader("Latest Security Decision")
+
+    st.write("Agent:", result["agent_id"])
+    st.write("Action:", result["action"])
+    st.write("Risk:", result["risk"])
+    st.write("Decision:", result["decision"])
+    st.write("Reason:", result["reason"])
+
+st.divider()
+
+# EVENT HISTORY
+st.header("Recent Security Events")
+
+if recent_events:
+
+    for event_id, event_text in recent_events:
+
+        try:
+            event = json.loads(event_text)
+
+            st.write(
+                f"**Event #{event_id}** | "
+                f"{event.get('agent_id', 'SYSTEM')} | "
+                f"{event.get('action', event.get('event', 'EVENT'))} | "
+                f"{event.get('decision', 'RECORDED')}"
+            )
+
+        except json.JSONDecodeError:
+            st.warning("An unreadable audit event was found.")
+
+else:
+    st.info("No security events recorded yet.")
+
+st.divider()
+
+st.caption(
+    "NEXUS GUARD V13.0 | Simulated monitoring prototype. "
+    "Dashboard refresh is manual. External agents are not connected."
+)
