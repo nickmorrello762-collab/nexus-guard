@@ -1,0 +1,82 @@
+
+import json
+import hashlib
+from datetime import datetime, timezone
+
+
+class NexusGuard:
+
+    def __init__(self):
+        self.allowed_actions = [
+            "read_document",
+            "send_email"
+        ]
+
+        self.audit_ledger = []
+
+    def evaluate_action(self, agent, action, purpose):
+
+        authorized = action in self.allowed_actions
+
+        if action in ["transfer_money", "delete_data"]:
+            risk = "HIGH"
+        elif authorized:
+            risk = "LOW"
+        else:
+            risk = "MEDIUM"
+
+        decision = "ALLOW" if authorized else "BLOCK"
+
+        receipt = {
+            "agent": agent,
+            "action": action,
+            "purpose": purpose,
+            "authorized": authorized,
+            "risk": risk,
+            "decision": decision,
+            "timestamp": datetime.now(
+                timezone.utc
+            ).isoformat()
+        }
+
+        previous_hash = (
+            self.audit_ledger[-1]["hash"]
+            if self.audit_ledger
+            else "GENESIS"
+        )
+
+        record = {
+            "receipt": receipt,
+            "previous_hash": previous_hash
+        }
+
+        data = json.dumps(record, sort_keys=True)
+
+        record_hash = hashlib.sha256(
+            data.encode()
+        ).hexdigest()
+
+        record["hash"] = record_hash
+
+        self.audit_ledger.append(record)
+
+        return record
+
+
+if __name__ == "__main__":
+
+    guard = NexusGuard()
+
+    tests = [
+        ("Finance AI", "read_document", "Read invoice"),
+        ("Finance AI", "transfer_money", "Pay supplier"),
+        ("Office AI", "send_email", "Send meeting invitation"),
+        ("Unknown AI", "delete_data", "Delete company records")
+    ]
+
+    for test in tests:
+
+        result = guard.evaluate_action(*test)
+
+        print("\n--- NEXUS GUARD ACTION RECEIPT ---")
+        print(json.dumps(result, indent=4))
