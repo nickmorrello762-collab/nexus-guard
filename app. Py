@@ -1,0 +1,49 @@
+
+import streamlit as st
+
+st.set_page_config(
+    page_title="NEXUS GUARD",
+    page_icon="🛡️",
+    layout="wide"
+)
+
+st.title("🛡️ NEXUS GUARD")
+st.subheader("Universal AI Action Accountability")
+
+st.success("NEXUS GUARD Control Center")
+
+st.markdown("""
+Welcome to the central control interface.
+
+### Security modules
+
+1. AI Identity Verification
+2. Permission Management
+3. Risk Assessment
+4. Human Approval
+5. Emergency Stop
+6. Audit Trail
+7. Agent Monitoring
+8. Investor Demonstration
+""")
+
+st.divider()
+
+st.header("System Overview")
+
+col1, col2 = st.columns(2)
+
+with col1:
+    st.metric("Platform", "Prototype")
+    st.metric("Security Mode", "Demonstration")
+
+with col2:
+    st.metric("Launch Status", "Ready to test")
+    st.metric("Live AI Connections", "0")
+
+st.warning(
+    "This is a navigation and overview prototype. "
+    "It does not yet connect or launch the other modules."
+)
+
+st.caption("NEXUS GUARD | V16.0")
