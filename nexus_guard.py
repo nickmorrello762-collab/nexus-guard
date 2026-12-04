@@ -36,27 +36,6 @@ if __name__ == "__main__":
             "human_decision": "REJECTED",
             "approved_by": "Human Administrator"
         }
-    ]
 
-    print("=" * 60)
-    print("       NEXUS GUARD SECURITY SYSTEM 2.0")
-    print("=" * 60)
-
-    for test in tests:
-
-        result = guard.evaluate_action(**test)
-
-        print("\n--- SECURITY ACTION RECEIPT ---")
-        print(json.dumps(result, indent=4))
-
-    print("\n" + "=" * 60)
-    print("AUDIT LEDGER VERIFICATION")
-
-    print(
-        "Ledger integrity:",
-        "VERIFIED" if guard.verify_ledger() else "FAILED"
-    )
-
-    print("Total
 
   
